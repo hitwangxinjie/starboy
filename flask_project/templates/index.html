@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气预报应用</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>天气预报应用</h1>
+
+        <form method="POST">
+            <input type="text" name="city_name" placeholder="输入城市名称 (例如: London)" required>
+            <button type="submit">获取天气</button>
+        </form>
+
+        {% if error_message %}
+            <div class="error-message">
+                <p>{{ error_message }}</p>
+            </div>
+        {% endif %}
+
+        {% if weather_data %}
+            <div class="weather-info">
+                <h2>{{ weather_data.city }}, {{ weather_data.country }} 的天气信息</h2>
+
+                <!-- Current Weather Section -->
+                <div class="weather-section current-weather">
+                    <h3>当前天气</h3>
+                    {% if weather_data.current_weather %}
+                        <p><img src="https://openweathermap.org/img/wn/{{ weather_data.current_weather.weather_icon }}@2x.png" alt="{{ weather_data.current_weather.weather_description }}"> {{ weather_data.current_weather.weather_description }}</p>
+                        <p><strong>温度:</strong> {{ weather_data.current_weather.temp }}°C</p>
+                        <p><strong>体感温度:</strong> {{ weather_data.current_weather.feels_like }}°C</p>
+                        <p><strong>湿度:</strong> {{ weather_data.current_weather.humidity }}%</p>
+                        <p><strong>风速:</strong> {{ weather_data.current_weather.wind_speed }} m/s</p>
+                        <p><strong>UVI:</strong> {{ weather_data.current_weather.uvi }}</p>
+                        <p><strong>日出:</strong> {{ weather_data.current_weather.sunrise | format_timestamp('%H:%M:%S') if weather_data.current_weather.sunrise else 'N/A' }}</p>
+                        <p><strong>日落:</strong> {{ weather_data.current_weather.sunset | format_timestamp('%H:%M:%S') if weather_data.current_weather.sunset else 'N/A' }}</p>
+                    {% else %}
+                        <p>当前天气数据不可用。</p>
+                    {% endif %}
+                </div>
+
+                <!-- Air Quality Section -->
+                <div class="weather-section air-quality">
+                    <h3>空气质量</h3>
+                    {% if weather_data.air_quality %}
+                        <p><strong>AQI (空气质量指数):</strong> {{ weather_data.air_quality.aqi }} 
+                            {% if weather_data.air_quality.aqi == 1 %} (优)
+                            {% elif weather_data.air_quality.aqi == 2 %} (良)
+                            {% elif weather_data.air_quality.aqi == 3 %} (中等)
+                            {% elif weather_data.air_quality.aqi == 4 %} (差)
+                            {% elif weather_data.air_quality.aqi == 5 %} (很差)
+                            {% endif %}
+                        </p>
+                        <p><strong>CO (一氧化碳):</strong> {{ weather_data.air_quality.co | round(2) if weather_data.air_quality.co is not none else 'N/A' }} µg/m³</p>
+                        <p><strong>NO2 (二氧化氮):</strong> {{ weather_data.air_quality.no2 | round(2) if weather_data.air_quality.no2 is not none else 'N/A' }} µg/m³</p>
+                        <p><strong>O3 (臭氧):</strong> {{ weather_data.air_quality.o3 | round(2) if weather_data.air_quality.o3 is not none else 'N/A' }} µg/m³</p>
+                        <p><strong>SO2 (二氧化硫):</strong> {{ weather_data.air_quality.so2 | round(2) if weather_data.air_quality.so2 is not none else 'N/A' }} µg/m³</p>
+                        <p><strong>PM2.5:</strong> {{ weather_data.air_quality.pm2_5 | round(2) if weather_data.air_quality.pm2_5 is not none else 'N/A' }} µg/m³</p>
+                        <p><strong>PM10:</strong> {{ weather_data.air_quality.pm10 | round(2) if weather_data.air_quality.pm10 is not none else 'N/A' }} µg/m³</p>
+                    {% else %}
+                        <p>空气质量数据不可用。</p>
+                    {% endif %}
+                </div>
+
+                <!-- Hourly Forecast Section -->
+                <div class="weather-section hourly-forecast">
+                    <h3>未来12小时预报</h3>
+                    {% if weather_data.hourly_forecast %}
+                        <div class="forecast-grid">
+                            {% for hour in weather_data.hourly_forecast %}
+                                <div class="forecast-item">
+                                    <p><strong>{{ hour.timestamp | format_timestamp('%H:%M') }}</strong></p>
+                                    <p><img src="https://openweathermap.org/img/wn/{{ hour.weather_icon }}.png" alt="{{ hour.weather_description }}"></p>
+                                    <p>{{ hour.temp }}°C</p>
+                                    <p>{{ hour.weather_description }}</p>
+                                    <p>降水概率: {{ (hour.pop * 100) | round }}%</p>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p>每小时预报数据不可用。</p>
+                    {% endif %}
+                </div>
+
+                <!-- Daily Forecast Section -->
+                <div class="weather-section daily-forecast">
+                    <h3>未来7天预报</h3>
+                    {% if weather_data.daily_forecast %}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>天气</th>
+                                    <th>最低温</th>
+                                    <th>最高温</th>
+                                    <th>描述</th>
+                                    <th>日出</th>
+                                    <th>日落</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for day in weather_data.daily_forecast %}
+                                    <tr>
+                                        <td>{{ day.timestamp | format_timestamp('%Y-%m-%d') }}</td>
+                                        <td><img src="https://openweathermap.org/img/wn/{{ day.weather_icon }}.png" alt="{{ day.weather_description }}"></td>
+                                        <td>{{ day.temp_min }}°C</td>
+                                        <td>{{ day.temp_max }}°C</td>
+                                        <td>{{ day.summary if day.summary else day.weather_description }}</td>
+                                        <td>{{ day.sunrise | format_timestamp('%H:%M') if day.sunrise else 'N/A' }}</td>
+                                        <td>{{ day.sunset | format_timestamp('%H:%M') if day.sunset else 'N/A' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p>每日预报数据不可用。</p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
